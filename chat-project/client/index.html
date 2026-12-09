@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b5cff">
+  <title>LAN Chat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  
+  <section id="login-screen" class="screen">
+    <form id="login-form" class="card" autocomplete="off">
+      <h1>LAN Chat</h1>
+      <input id="username" placeholder="Username" required autocapitalize="none">
+      <input id="password" type="password" placeholder="Password" required>
+      <div class="row">
+        <button type="submit" id="btn-login">Log in</button>
+        <button type="button" id="btn-register" class="secondary">Register</button>
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="chat-screen" class="screen hidden">
+    <aside id="sidebar">
+      <header>
+        <strong id="me-label"></strong>
+        <span id="status" class="status offline" title="Connection status">offline</span>
+      </header>
+
+      <label class="proto-row">Protocol
+        <select id="proto">
+          <option value="ws">WebSocket</option>
+          <option value="sse">REST + SSE</option>
+        </select>
+      </label>
+
+      <div class="list-title">Direct chats</div>
+      <ul id="user-list" class="conv-list"></ul>
+
+      <div class="list-title">
+        Groups <button id="btn-new-group" class="icon" title="New group">+</button>
+      </div>
+      <ul id="group-list" class="conv-list"></ul>
+
+      <button id="btn-logout" class="secondary">Log out</button>
+    </aside>
+
+    <main id="chat">
+      <header>
+        <button id="btn-back" class="icon" title="Back">&#8592;</button>
+        <strong id="chat-title">Select a chat</strong>
+      </header>
+      <div id="messages" aria-live="polite"></div>
+      <form id="send-form">
+        <input id="text" placeholder="Type a message" autocomplete="off" disabled>
+        <button type="submit" id="btn-send" disabled>Send</button>
+      </form>
+    </main>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
