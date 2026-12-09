@@ -9,6 +9,11 @@ Endpoints
   GET  /stats/ui         live monitoring dashboard (auto-refreshes every second)
   GET  /online           who is connected right now
   GET  /health           liveness check
+  GET  /sse?user=<name>  real-time channel (Protocol B, Server-Sent Events)      [Member 2]
+  POST /api/messages     send a chat message over plain HTTP (Protocol B)        [Member 2]
+  POST /api/received     acknowledge received messages (Protocol B)              [Member 2]
+  GET  /api/sync         pull-based catch-up / history (Protocol B)              [Member 2]
+  GET  /stats/protocols  dedup / ack / replay counters                           [Member 2]
   GET  /                 serves ../client/ (Member 4's UI) when the folder exists
 
 Integration points for teammates
@@ -20,6 +25,7 @@ Integration points for teammates
 import json
 import logging
 import os
+import sys
 import time
 from typing import Awaitable, Callable, Optional
 
@@ -31,6 +37,10 @@ from fastapi.staticfiles import StaticFiles
 from connection_manager import Connection, ConnectionManager
 from metrics import metrics
 from network_utils import print_access_info
+
+# Member 2's package lives in ../protocols: make the project root importable.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from protocols import install_protocols  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
 log = logging.getLogger("server")
@@ -72,6 +82,17 @@ def set_message_handler(fn: MessageHandler) -> None:
     _handler = fn
 
 
+ConnectHandler = Callable[[Connection], Awaitable[None]]
+_on_connect: Optional[ConnectHandler] = None
+
+
+def set_connect_handler(fn: Optional[ConnectHandler]) -> None:
+    """Member 2: called right after a WebSocket client is registered
+    (sends the welcome frame and replays the offline backlog)."""
+    global _on_connect
+    _on_connect = fn
+
+
 # --------------------------------------------------------------------------
 # WebSocket endpoint (Protocol A)
 # --------------------------------------------------------------------------
@@ -85,6 +106,11 @@ async def ws_endpoint(ws: WebSocket, user: str = Query(...), token: Optional[str
     remote = f"{ws.client.host}:{ws.client.port}" if ws.client else "?"
     conn = Connection(user=user, protocol="websocket", send_fn=ws.send_text, remote=remote)
     manager.connect(conn)
+    if _on_connect is not None:
+        try:
+            await _on_connect(conn)  # Member 2: welcome + offline backlog (must run before any await)
+        except Exception:
+            log.exception("connect handler error for user=%s", user)
     await manager.broadcast(json.dumps({"type": "presence", "user": user, "online": True}), exclude=conn)
 
     try:
@@ -193,6 +219,18 @@ tick();setInterval(tick,1000);
 @app.get("/stats/ui", response_class=HTMLResponse)
 async def stats_ui():
     return STATS_PAGE
+
+
+# --------------------------------------------------------------------------
+# Application-layer protocols + reliability (Member 2).
+# Must be installed BEFORE the static mount below: that mount matches every path.
+# --------------------------------------------------------------------------
+messenger = install_protocols(
+    app, manager, metrics,
+    authenticate=lambda user, token: authenticate(user, token),  # late-bound: Member 3 may replace authenticate()
+    set_message_handler=set_message_handler,
+    set_connect_handler=set_connect_handler,
+)
 
 
 # --------------------------------------------------------------------------
