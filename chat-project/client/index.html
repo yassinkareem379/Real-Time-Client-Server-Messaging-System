@@ -8,58 +8,46 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  
   <section id="login-screen" class="screen">
-    <form id="login-form" class="card" autocomplete="off">
+    <form id="login-form" class="card" autocomplete="on">
       <h1>LAN Chat</h1>
-      <input id="username" placeholder="Username" required autocapitalize="none">
-      <input id="password" type="password" placeholder="Password" required>
+      <p class="muted">Sign in or create an account to start chatting.</p>
+      <input id="username" placeholder="Username" minlength="3" maxlength="32" required autocapitalize="none" autocomplete="username">
+      <input id="password" type="password" placeholder="Password" minlength="4" maxlength="128" required autocomplete="current-password">
       <div class="row">
-        <button type="submit" id="btn-login">Log in</button>
-        <button type="button" id="btn-register" class="secondary">Register</button>
+        <button type="submit">Log in</button>
+        <button type="button" id="register-button" class="secondary">Register</button>
       </div>
+      <button type="button" id="demo-button" class="secondary">Continue in demo mode</button>
+      <small class="muted">Demo mode is for use while account routes are not connected.</small>
       <p id="login-error" class="error" role="alert"></p>
     </form>
   </section>
 
   <section id="chat-screen" class="screen hidden">
     <aside id="sidebar">
-      <header>
-        <strong id="me-label"></strong>
-        <span id="status" class="status offline" title="Connection status">offline</span>
+      <header class="side-header">
+        <div><strong id="me-label"></strong><span id="status" class="status offline">offline</span></div>
+        <button id="logout-button" class="secondary compact">Log out</button>
       </header>
-
-      <label class="proto-row">Protocol
-        <select id="proto">
-          <option value="ws">WebSocket</option>
-          <option value="sse">REST + SSE</option>
-        </select>
+      <label class="proto-row">Application protocol
+        <select id="protocol"><option value="ws">WebSocket</option><option value="sse">REST + SSE</option></select>
       </label>
-
-      <div class="list-title">Direct chats</div>
+      <p id="directory-error" class="error" role="status"></p>
+      <div class="list-title">Direct chats <button id="new-chat-button" class="icon" title="Start chat" aria-label="Start chat">+</button></div>
       <ul id="user-list" class="conv-list"></ul>
-
-      <div class="list-title">
-        Groups <button id="btn-new-group" class="icon" title="New group">+</button>
-      </div>
+      <div class="list-title">Groups <button id="new-group-button" class="icon" title="Create group" aria-label="Create group">+</button></div>
       <ul id="group-list" class="conv-list"></ul>
-
-      <button id="btn-logout" class="secondary">Log out</button>
     </aside>
 
     <main id="chat">
-      <header>
-        <button id="btn-back" class="icon" title="Back">&#8592;</button>
-        <strong id="chat-title">Select a chat</strong>
-      </header>
-      <div id="messages" aria-live="polite"></div>
-      <form id="send-form">
-        <input id="text" placeholder="Type a message" autocomplete="off" disabled>
-        <button type="submit" id="btn-send" disabled>Send</button>
-      </form>
+      <header><button id="back-button" class="icon" aria-label="Back">←</button><strong id="chat-title">Choose a conversation</strong></header>
+      <div id="messages" aria-live="polite" aria-label="Messages"></div>
+      <form id="send-form"><input id="message-input" placeholder="Write a message" autocomplete="off" disabled><button id="send-button" type="submit" disabled>Send</button></form>
     </main>
   </section>
-
+  <div id="notice" role="status" aria-live="polite"></div>
+  <script src="/protocol-js/chat-transport.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

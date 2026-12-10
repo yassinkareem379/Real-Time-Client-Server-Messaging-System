@@ -3,12 +3,15 @@ import asyncio
 import csv
 import os
 import time
+import uuid
 
 from common import BenchClient, summarize, wait_until
 
 
 async def run_scalability(base: str, proto: str, n_clients: int, per_client: int = 20, interval: float = 0.05) -> dict:
-    tag = f"{int(time.time()) % 100000}"
+    if n_clients < 1 or per_client < 1:
+        raise ValueError("clients and messages per client must be positive")
+    tag = uuid.uuid4().hex[:8]
     clients = [BenchClient(base, f"sc_{tag}_{proto}_{i}", proto) for i in range(n_clients)]
 
     t0 = time.perf_counter()
@@ -17,6 +20,10 @@ async def run_scalability(base: str, proto: str, n_clients: int, per_client: int
     connect_s = time.perf_counter() - t0
     live = [c for c, r in zip(clients, results) if not isinstance(r, Exception)]
     try:
+        if not live:
+            return {"proto": proto, "clients": n_clients, "connected": 0, "connect_failures": len(failed),
+                    "connect_s": connect_s, "expected": 0, "delivered": 0, "lost": 0, "duplicates": 0,
+                    "throughput_msg_s": 0.0, "latency": summarize([])}
         async def sender(i: int, c: BenchClient):
             target = live[(i + 1) % len(live)].name
             ids = []
@@ -50,7 +57,7 @@ async def run_scalability(base: str, proto: str, n_clients: int, per_client: int
             "throughput_msg_s": delivered / elapsed if elapsed else 0.0, "latency": summarize(latencies),
         }
     finally:
-        await asyncio.gather(*(c.stop() for c in live), return_exceptions=True)
+        await asyncio.gather(*(c.stop() for c in clients), return_exceptions=True)
 
 
 def print_table(rows: list[dict]):
@@ -63,7 +70,8 @@ def print_table(rows: list[dict]):
 
 
 def save_csv(rows: list[dict], path: str):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    parent = os.path.dirname(path)
+    if parent: os.makedirs(parent, exist_ok=True)
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["proto", "clients", "connect_s", "expected", "delivered", "lost", "duplicates",

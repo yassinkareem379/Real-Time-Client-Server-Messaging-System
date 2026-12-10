@@ -3,12 +3,13 @@ import asyncio
 import csv
 import os
 import time
+import uuid
 
 from common import BenchClient, summarize, wait_until
 
 
 async def run_latency(base: str, proto: str, n: int = 200, interval: float = 0.02) -> dict:
-    tag = f"{int(time.time()) % 100000}"
+    tag = uuid.uuid4().hex[:8]
     a, b = BenchClient(base, f"lat_a_{tag}_{proto}", proto), BenchClient(base, f"lat_b_{tag}_{proto}", proto)
     await asyncio.gather(a.start(), b.start())
     try:
@@ -38,7 +39,8 @@ def print_result(r: dict):
 
 
 def save_csv(results: list[dict], path: str):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    parent = os.path.dirname(path)
+    if parent: os.makedirs(parent, exist_ok=True)
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["proto", "metric", "n", "mean_ms", "median_ms", "p95_ms", "p99_ms", "min_ms", "max_ms", "lost", "duplicates"])
